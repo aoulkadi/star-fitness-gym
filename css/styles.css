@@ -656,3 +656,24 @@ footer .foot-links button:hover{color:#ff8a83}
   #signupForm .field:nth-child(3),#signupForm .auth-submit,#signupForm .auth-note{grid-column:1/-1}
 }
 .code-mail .env{width:56px;height:56px;font-size:26px;margin-bottom:6px}
+
+/* ===== split login: info half + login half (PC), login alone on phone ===== */
+.auth-side{display:none}
+@media(min-width:900px){
+  .auth-wrap{grid-template-columns:1fr 1fr;place-items:stretch;padding:0;background:#0a0a0c}
+  .auth-card{align-self:center;justify-self:center;width:min(500px,calc(100% - 56px));max-height:calc(100dvh - 48px)}
+  .auth-side{position:relative;display:flex;flex-direction:column;justify-content:center;overflow:hidden;padding:56px clamp(40px,4.5vw,72px);background:#050505 url("assets/images/photo-04.jpg") center/cover no-repeat;border-inline-end:1px solid rgba(225,6,0,.35)}
+  .auth-side::before{content:"";position:absolute;inset:0;background:linear-gradient(270deg,rgba(5,5,5,.55),rgba(5,5,5,.88) 78%),linear-gradient(0deg,rgba(5,5,5,.92),transparent 55%)}
+  .auth-side>*{position:relative}
+  .auth-side .side-kicker{color:#ff8a83;font-weight:900;letter-spacing:.16em;font-size:12px;margin:0 0 14px}
+  .auth-side h3{margin:0 0 14px;font-size:clamp(38px,3.6vw,54px);line-height:1.25;font-weight:900;color:#fff}
+  .auth-side h3 em{font-style:normal;color:var(--red)}
+  .auth-side .side-sub{margin:0 0 34px;color:#d7d7de;font-size:16.5px;line-height:1.9;max-width:46ch}
+  .side-feats{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+  .side-feats li{display:flex;align-items:center;gap:14px;color:#f2f2f5;font-weight:800;font-size:15.5px}
+  .side-feats .fi{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(225,6,0,.16);border:1px solid rgba(225,6,0,.45)}
+  .side-feats small{display:block;color:#b9b9c2;font-weight:700;font-size:13px;margin-top:2px}
+  .side-hours{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,255,.14);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .side-hours b{font-size:26px;font-weight:900;color:#fff;direction:ltr}
+  .side-hours span{color:#c9c9d1;font-weight:800}
+}
