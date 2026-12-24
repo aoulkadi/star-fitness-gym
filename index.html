@@ -31,7 +31,20 @@
 
 <!-- ===== AUTH: email + password + Gmail code ===== -->
 <div id="auth" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-  <div class="auth-wrap"><div class="auth-card">
+  <div class="auth-wrap">
+  <aside class="auth-side" aria-label="معلومات على الصالة">
+    <p class="side-kicker">★ STAR FITNESS</p>
+    <h3>أكبر صالة<br><em>في المنطقة</em></h3>
+    <p class="side-sub">الماكينات كاملين، بلاصة خاصة بالبوكس، ودوش نقي — والجو كيشهيك تترينا. حسابك كيجمع ليك كلشي في بلاصة وحدة.</p>
+    <ul class="side-feats">
+      <li><span class="fi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff8a83" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg></span><span>الدخول بكود QR<small>بلا كارط وبلا طابع — الكود ديالك ديما في تلفونك</small></span></li>
+      <li><span class="fi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff8a83" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></span><span>البرنامج ديالك ديما معاك<small>قاد برنامج التدريب ديالك وتابع التقدم ديالك</small></span></li>
+      <li><span class="fi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff8a83" stroke-width="2"><path d="M7 11V6a5 5 0 0 1 10 0v5M5 11h14v3a7 7 0 0 1-14 0z"/></svg></span><span>حصص البوكس<small>احجز بلاصتك في الحصة من حسابك نيشان</small></span></li>
+      <li><span class="fi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff8a83" stroke-width="2"><path d="M12 3v3M6 21h12M8 21v-4a4 4 0 0 1 8 0v4M5 10h.01M9 9h.01M13 9h.01M17 10h.01"/></svg></span><span>دوش نقي<small>كمّل الحصة ديالك وخرج مرتاح</small></span></li>
+    </ul>
+    <div class="side-hours"><b>6:00–23:00</b><span>مفتوح كل نهار</span></div>
+  </aside>
+  <div class="auth-card">
     <div class="auth-close-row"><button class="auth-close" onclick="closeAuth()" aria-label="سد نافذة الدخول">✕</button></div>
     <div class="auth-logo">
       <span class="star"><svg width="21" height="21" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7L5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg></span>
@@ -140,7 +153,7 @@
 <!-- ===== HOME ===== -->
 <div class="view on" id="view-home">
   <div class="hero">
-    <img src="assets/images/photo-04.jpg" alt="قاعة الحديد في Star Fitness" id="heroImg">
+    <img src="assets/images/photo-05.jpg" alt="قاعة الحديد في Star Fitness" id="heroImg">
     <div class="inner">
       <span class="chip red">★ أكبر صالة في المنطقة — حديد + بوكس + دوش</span>
       <h1>جسمك هو<br><em>المشروع</em> ديالك</h1>
