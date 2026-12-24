@@ -237,11 +237,11 @@ document.addEventListener("click",e=>{
   b.appendChild(s);setTimeout(()=>s.remove(),650);
 });
 
-/* ================= auth: email + password + Gmail code =================
+/* ================= auth: email + password, Gmail code once =================
    Real accounts via Supabase Auth. Signing up sends a confirmation
-   code to the member's Gmail; the account only opens once that code
-   is typed back here, so nobody can enter with a fake email.
-   Login works two ways: email + password, or email + code. */
+   code to the member's Gmail once; after that, email + password
+   logs straight in with no code. A code is only sent again for a
+   forgotten password or the optional code-login tab. */
 const SUPABASE_URL="https://ekfjbzjshkintbntbuho.supabase.co";
 const SUPABASE_KEY="sb_publishable_xMkMRd2ouzOtQ3k4fHFsfA_FQYf5jxh";
 let sb=null;
@@ -256,7 +256,7 @@ let selectedPlan="";           /* plan picked on pricing: interest only, never a
 let pendingBooking="";         /* boxing class picked before login/demo */
 let intendedView="auto";   /* auto = land by account role; or a specific view */
 let authCtx={type:"signup",email:""};  /* signup | email | recovery */
-let suppressAuthProceed=false; /* password step: session exists briefly, code still required */
+let suppressAuthProceed=false; /* while a form handler drives the login itself */
 /* Owner dashboard opens only for the account Supabase marks as owner
    (app_metadata role, set server-side in the dashboard — a member
    cannot grant it to themselves). */
@@ -276,12 +276,11 @@ const authName=()=>currentUser?((currentUser.user_metadata||{}).full_name||""):"
 const validEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 function authMsg(txt,kind){
   const m=$("authMsg");m.textContent=txt||"";m.className=txt?(kind||"err"):"";
-  if(txt)m.scrollIntoView({block:"nearest",behavior:reduced?"auto":"smooth"});
 }
 function authBusy(btnId,busy,label){
   const b=$(btnId);if(!b)return;
   b.disabled=busy;
-  if(busy){b.dataset.label=b.textContent;b.textContent="كيتصيفط… صبر شوية "}
+  if(busy){b.dataset.label=b.textContent;b.textContent="كنتحققو… صبر شوية"}
   else if(label||b.dataset.label)b.textContent=label||b.dataset.label;
 }
 function authErrorText(err){
@@ -303,7 +302,7 @@ function needSb(){
   return false;
 }
 const AUTH_TITLES={
-  login:["تسجيل الدخول","دخل بالإيميل وكلمة السر ديالك، ومن بعد غادي يوصلك كود من 6 أرقام في Gmail ديالك، دخلو باش تكمل الدخول."],
+  login:["تسجيل الدخول","دخل بالإيميل وكلمة السر ديالك، وإلا كانو صحيحين غادي تدخل نيشان للحساب ديالك — بلا كود."],
   signup:["حساب جديد ★","قاد حسابك بالإيميل وكلمة سر من اختيارك، وغادي يوصلك كود التأكيد من 6 أرقام في Gmail ديالك."],
   otp:["الدخول بالكود","بلا كلمة سر: دخل الإيميل ديالك وغادي يوصلك كود الدخول من 6 أرقام في Gmail ديالك."],
   forgot:["نسيت كلمة السر؟","دخل الإيميل ديالك وغادي يوصلك كود من 6 أرقام في Gmail ديالك باش تقاد كلمة سر جديدة."]
@@ -314,10 +313,10 @@ function switchAuthTab(tab){
   ["login","signup","otp","forgot"].forEach(t=>$(t+"Form").hidden=t!==tab);
   document.querySelectorAll("#authTabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   $("authTabs").style.display=tab==="forgot"?"none":"";
-  const t=AUTH_TITLES[tab];$("authTitle").textContent=t[0];$("authSub").textContent=t[1];updateChosenPlan();
+  const t=AUTH_TITLES[tab];$("authTitle").textContent=t[0];$("authSub").textContent=t[1];$("authSub").style.display="";$("authFootNote").style.display="";updateChosenPlan();
   vibrate(10);
   const first=$(tab==="login"?"liEmail":tab==="signup"?"suName":tab==="otp"?"otpEmail":"fpEmail");
-  if(first&&matchMedia("(min-width:760px)").matches)setTimeout(()=>first.focus(),80);
+  if(first&&matchMedia("(min-width:760px)").matches)setTimeout(()=>first.focus({preventScroll:true}),80);
 }
 function updateChosenPlan(){
   const el=$("chosenPlan");if(!el)return;
@@ -339,18 +338,22 @@ function togglePw(id,btn){
   const i=$(id),show=i.type==="password";
   i.type=show?"text":"password";btn.textContent=show?"خبي":"بين";btn.setAttribute("aria-label",show?"خبي كلمة السر":"بين كلمة السر");i.focus();
 }
-function showCodeStep(type,email,note){
+function showCodeStep(type,email,note,prefillCode){
   authCtx={type,email};
   ["login","signup","otp","forgot"].forEach(t=>$(t+"Form").hidden=true);
   $("authTabs").style.display="none";
   $("codeStep").hidden=false;
-  $("codeEmail").textContent=email;
+  $("codeEmail").textContent=email||"Gmail ديالك";
+  $("codeEmailField").hidden=!!email;
+  if(email)$("codeEmailInput").value=email;
   $("newPassField").hidden=type!=="recovery";
   $("authTitle").textContent=type==="recovery"?"كود تبديل كلمة السر":type==="email"?"كود الدخول":"تأكيد الإيميل ✉";
   $("authSub").textContent=note||"دخل الكود من 6 أرقام اللي وصلك في Gmail ديالك باش نكملو.";
-  document.querySelectorAll("#codeBoxes input").forEach(i=>i.value="");
+  $("authFootNote").style.display="none";
+  const digits=String(prefillCode||"").replace(/\D/g,"").slice(0,6);
+  document.querySelectorAll("#codeBoxes input").forEach((i,j)=>i.value=digits[j]||"");
   startResendCooldown();
-  setTimeout(()=>{const f=document.querySelector("#codeBoxes input");if(f)f.focus()},120);
+  setTimeout(()=>{const f=document.querySelector("#codeBoxes input");if(f)f.focus({preventScroll:true})},120);
   vibrate([30,40,60]);
 }
 function backFromCode(){
@@ -367,7 +370,9 @@ function startResendCooldown(){
 }
 async function resendAuthCode(){
   if(!needSb()||resendLeft>0)return;
-  const email=authCtx.email;authMsg("");
+  const email=authCtx.email||$("codeEmailInput").value.trim().toLowerCase();
+  if(!validEmail(email)){authMsg("دخل الإيميل اللي وصلك فيه الكود أولاً");return}
+  authCtx.email=email;authMsg("");
   let r;
   if(authCtx.type==="signup")r=await sb.auth.resend({type:"signup",email});
   else if(authCtx.type==="email")r=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
@@ -414,19 +419,12 @@ async function handleLogin(e){
     }
     authMsg(authErrorText(error));vibrate([70,50,70]);return;
   }
-  /* Password is right, but entry is not finished: close this session
-     and require the Gmail code, every login, so a stolen password or
-     a fake email alone never opens the account. */
-  await sb.auth.signOut();
-  currentUser=null;updateAuthUI();
-  const otp=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+  /* Email + password correct = straight into the account, no Gmail
+     code. The code is only for confirming a brand-new account,
+     recovering a forgotten password, or the code-login tab. */
+  currentUser=data.user;
   suppressAuthProceed=false;authBusy("liBtn",false);
-  if(otp.error){
-    authMsg("كلمة السر صحيحة، ولكن تعذر صيفط الكود دابا: "+authErrorText(otp.error));
-    return;
-  }
-  showCodeStep("email",email,"كلمة السر صحيحة ✓ بقى غير الكود: صيفطنا ليك كود من 6 أرقام في Gmail، دخلو هنا باش تكمل الدخول.");
-  authMsg("تصيفط كود الدخول من 6 أرقام ل "+email+" ✉","ok");
+  proceedAfterAuth();
 }
 async function handleSignup(e){
   e.preventDefault();if(!needSb())return;
@@ -471,6 +469,20 @@ async function handleForgot(e){
   if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
   showCodeStep("recovery",email,"تصيفط ليك كود من 6 أرقام في Gmail ديالك. دخلو هنا وقاد كلمة سر جديدة ديالك.");
 }
+async function copyText(txt){
+  try{await navigator.clipboard.writeText(txt);return true}catch(e){}
+  try{
+    const ta=document.createElement("textarea");ta.value=txt;
+    ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+    ta.select();const ok=document.execCommand("copy");ta.remove();return ok;
+  }catch(e){return false}
+}
+async function copyAuthCode(){
+  const code=[...document.querySelectorAll("#codeBoxes input")].map(i=>i.value).join("");
+  if(code.length<6){authMsg("الكود مازال ما كاملش: دخل الأرقام الستة أولاً، ومن بعد كليكي على «انسخ الكود».","info");return}
+  if(await copyText(code)){authMsg("تنسخ الكود "+code+" ✓ دابا تقدر تلصقو في أي بلاصة.","ok");vibrate([30,40,60])}
+  else authMsg("المتصفح ما خلاش النسخ بوحدو. الكود هو "+code+" — سيليكتيه وانسخو بيدك.","info");
+}
 async function pasteAuthCode(){
   let txt="";
   try{txt=await navigator.clipboard.readText()}catch(e){txt=""}
@@ -489,6 +501,11 @@ async function verifyAuthCode(){
   if(!needSb())return;
   const token=[...document.querySelectorAll("#codeBoxes input")].map(i=>i.value).join("");
   if(token.length<6){authMsg("دخل الكود كامل ديال 6 أرقام اللي وصلك في Gmail");return}
+  if(!authCtx.email){
+    const em=$("codeEmailInput").value.trim().toLowerCase();
+    if(!validEmail(em)){authMsg("دخل الإيميل اللي وصلك فيه الكود، مثال: name@gmail.com");$("codeEmailInput").focus();return}
+    authCtx.email=em;
+  }
   if(authCtx.type==="recovery"&&$("newPass").value.length<6){
     authMsg("قاد كلمة سر جديدة على الأقل 6 حروف ولا أرقام");return}
   authMsg("");authBusy("verifyBtn",true);
@@ -511,26 +528,57 @@ function updateAuthUI(){
   const b=$("authBtn");
   if(currentUser){
     const n=authName();
-    b.textContent=" "+(n?n.split(" ")[0]:currentUser.email.split("@")[0]);
+    b.textContent=(n?n.split(" ")[0]:currentUser.email.split("@")[0])+" ▾";
     b.classList.add("signed");b.title=currentUser.email;
   }else{
-    b.textContent="تسجيل الدخول";b.classList.remove("signed");b.title="";
+    b.textContent="تسجيل الدخول";b.classList.remove("signed");b.title="";closeAccountMenu();
   }
   if(typeof mode!=="undefined")mode=currentUser&&isOwnerAccount()?"owner":"member";
   if(typeof renderNav==="function"&&typeof mode!=="undefined")renderNav();
 }
+function closeAccountMenu(){
+  const m=$("accountMenu");if(m)m.classList.remove("on");
+  const b=$("authBtn");if(b)b.setAttribute("aria-expanded","false");
+}
+function positionAccountMenu(){
+  const m=$("accountMenu"),b=$("authBtn");if(!m||!b)return;
+  const r=b.getBoundingClientRect(),w=m.offsetWidth||340;
+  m.style.top=(r.bottom+10)+"px";
+  m.style.left=Math.max(12,Math.min(r.left,innerWidth-w-12))+"px";
+}
+function openAccountMenu(){
+  if(!currentUser){intendedView="auto";openAuth("login");return}
+  const n=authName(),phone=(currentUser.user_metadata||{}).phone||"";
+  const owner=isOwnerAccount();
+  $("accountMenu").innerHTML=`
+    <div class="acct-head"><div class="avatar">${initials(n||currentUser.email)}</div>
+      <div class="grow"><b>${n?esc(n):"الحساب ديالي"}</b>
+      <span>${owner?"حساب صاحب الصالة ★":"حساب عضو"} · مسجل الدخول ✓</span></div></div>
+    <div class="acct-info">
+      <div><span>الإيميل</span><b dir="ltr">${esc(currentUser.email)}</b></div>
+      ${phone?`<div><span>نمرة واتساب</span><b class="num" dir="ltr">${esc(phone)}</b></div>`:""}
+      <div><span>تأكيد الإيميل</span><b>مؤكد ✓</b></div>
+      <div><span>نوع الحساب</span><b>${owner?"صاحب الصالة ★":"عضو"}</b></div>
+    </div>
+    <button class="acct-btn primary" onclick="closeAccountMenu();go('${owner?"owner":"member"}')"><span>${owner?"لوحة صاحب الصالة":"فضاء العضو — كود QR ديالي"}</span><span>★</span></button>
+    <button class="acct-btn" onclick="closeAccountMenu();openChangePassword()"><span>تغيير كلمة السر</span><span>‹</span></button>
+    <button class="acct-btn danger" onclick="logout()"><span>تسجيل الخروج</span><span>‹</span></button>`;
+  $("accountMenu").classList.add("on");
+  $("authBtn").setAttribute("aria-expanded","true");
+  positionAccountMenu();
+  vibrate(10);
+}
 function authButtonClick(){
   if(!currentUser){intendedView="auto";openAuth("login");return}
-  const n=authName();
-  openModal(`<h3>${n?esc(n):"الحساب ديالي"} ★</h3>
-    <div class="row-item"><div class="avatar">${initials(n||currentUser.email)}</div>
-      <div class="grow"><b dir="ltr" style="text-align:left">${esc(currentUser.email)}</b>
-      <span>الإيميل مؤكد بالكود ✓ · ${isOwnerAccount()?"حساب صاحب الصالة ★":"حساب عضو"}</span></div>
-      <span class="chip green">مسجل ✓</span></div>
-    <button class="btn" style="width:100%;margin-top:14px" onclick="closeModal();go('${isOwnerAccount()?"owner":"member"}')">${isOwnerAccount()?"لوحة صاحب الصالة":"فضاء العضو — كود QR ديالي"}</button>
-    <button class="btn ghost" style="width:100%;margin-top:10px" onclick="openChangePassword()">بدل كلمة السر</button>
-    <button class="btn ghost" style="width:100%;margin-top:10px" onclick="logout()">تسجيل الخروج</button>`);
+  if($("accountMenu").classList.contains("on"))closeAccountMenu();
+  else openAccountMenu();
 }
+document.addEventListener("click",e=>{
+  const m=$("accountMenu");
+  if(m&&m.classList.contains("on")&&!e.target.closest("#accountMenu")&&!e.target.closest("#authBtn"))closeAccountMenu();
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAccountMenu()});
+addEventListener("resize",()=>{if($("accountMenu").classList.contains("on"))positionAccountMenu()});
 /* Signed-in user (member or owner) changes their own password:
    the current password is checked first, so a phone left open in
    someone else's hands cannot be used to take over the account. */
@@ -541,7 +589,7 @@ function cpMsg(txt,kind){
 function openChangePassword(){
   if(!currentUser){intendedView="auto";openAuth("login");return}
   openModal(`<h3>بدل كلمة السر</h3>
-    <p class="cp-note">دخل كلمة السر الحالية ديالك، ومن بعد قاد وحدة جديدة. من هنا لقدام غادي تدخل بالجديدة، والكود من 6 أرقام في Gmail ديالك غادي يبقى مطلوب في كل دخول.</p>
+    <p class="cp-note">دخل كلمة السر الحالية ديالك، ومن بعد قاد وحدة جديدة. من هنا لقدام غادي تدخل بالجديدة نيشان، بلا كود.</p>
     <div id="cpMsg" role="alert"></div>
     <form id="changePassForm" novalidate onsubmit="return handleChangePassword(event)">
       <div class="field"><label for="cpCurrent">كلمة السر الحالية</label>
@@ -557,7 +605,7 @@ function openChangePassword(){
     </form>
     <div class="auth-links">
       <button type="button" class="link-btn" onclick="forgotCurrentPassword()">نسيتي كلمة السر الحالية؟</button>
-      <button type="button" class="link-btn" onclick="authButtonClick()">رجوع للحساب</button>
+      <button type="button" class="link-btn" onclick="closeModal();openAccountMenu()">رجوع للحساب</button>
     </div>`);
   if(matchMedia("(min-width:760px)").matches)setTimeout(()=>{const f=$("cpCurrent");if(f)f.focus()},80);
 }
@@ -609,6 +657,7 @@ async function saveRecoveryPassword(){
   proceedAfterAuth("تبدلات كلمة السر ديالك ✓ مرحباً بيك من جديد ★");
 }
 async function logout(){
+  closeAccountMenu();
   if(sb)await sb.auth.signOut();
   currentUser=null;demoMode=false;restoreRealData();intendedView="auto";updateAuthUI();closeModal();
   go("home");vibrate(25);
@@ -643,9 +692,38 @@ async function logout(){
     if(e.key==="Escape"&&$("auth").classList.contains("on"))closeAuth();
   });
 })();
+/* Email "نسخ الكود" button lands here as ?code=XXXXXX (optionally
+   &email=…&type=signup|email|recovery): the code is copied to the
+   clipboard automatically and prefilled in the boxes, so the member
+   never has to select it by hand in Gmail. */
+async function handleCodeParam(){
+  const q=new URLSearchParams(location.search);
+  const code=(q.get("code")||"").replace(/\D/g,"").slice(0,6);
+  if(code.length<6)return false;
+  const email=(q.get("email")||"").trim().toLowerCase();
+  const rawType=(q.get("type")||"").toLowerCase();
+  const type=rawType==="recovery"?"recovery":(rawType==="email"||rawType==="magiclink"||rawType==="otp")?"email":"signup";
+  q.delete("code");q.delete("email");q.delete("type");
+  history.replaceState(null,"",location.pathname+(q.toString()?"?"+q.toString():""));
+  if(typeof endIntro==="function")endIntro();
+  intendedView="auto";
+  openAuth("login");
+  showCodeStep(type,validEmail(email)?email:"",
+    type==="recovery"?"وصلتي من زر الإيميل: الكود تعمّر هنا بوحدو. قاد كلمة سر جديدة وضغط تأكيد."
+    :"وصلتي من زر «نسخ الكود» في الإيميل: الكود تعمّر في الخانات بوحدو. ضغط تأكيد باش تكمل.",
+    code);
+  const copied=await copyText(code);
+  authMsg(copied
+    ?"تنسخ الكود "+code+" بوحدو ✓ وتعمّر هنا — ضغط «تأكيد الكود» باش تكمل."
+    :"الكود "+code+" تعمّر هنا ✓ إلا بغيتي تنسخو، كليكي على زر «انسخ الكود» من تحت.",
+    "ok");
+  vibrate([30,40,60]);
+  return true;
+}
 /* restore the session on load + react to login/logout/confirmation links */
 async function initAuth(){
   updateAuthUI();
+  handleCodeParam();
   const hash=new URLSearchParams(location.hash.replace(/^#/,""));
   if(hash.get("error_description")){
     intendedView="auto";
@@ -679,10 +757,10 @@ async function initAuth(){
 
 /* ================= intro ================= */
 const SLIDES=[
- {img:"assets/images/photo-03.jpg",kick:"STAR FITNESS ★",h:"أكبر صالة<br>في <em>المنطقة</em>",p:"الماكينات كاملين والجو كيشهيك تترينا."},
- {img:"assets/images/photo-04.jpg",kick:"BOXING",h:"بلاصة خاصة<br>ب<em>البوكس</em>",p:"حصص للمبتدئين والمتقدمين، وحجز بلاصتك من تلفونك."},
- {img:"assets/images/photo-05.jpg",kick:"IRON",h:"القوة كتتبنى<br><em>نهار بنهار</em>",p:"برنامجك، أوزانك، وتقدمك — مسجلين وكيبانو ليك."},
- {img:"assets/images/photo-06.jpg",kick:"COMFORT",h:"دوش وخزانة<br>باش ترجع <em>نقي</em>",p:"تترينا، تدوش، وترجع لدارك مرتاح. وبلا كارط: الدخول بكود QR في تلفونك."}
+ {img:"assets/images/photo-05.jpg",kick:"STAR FITNESS ★",h:"أكبر صالة<br>في <em>المنطقة</em>",p:"الماكينات كاملين والجو كيشهيك تترينا."},
+ {img:"assets/images/photo-06.jpg",kick:"BOXING",h:"بلاصة خاصة<br>ب<em>البوكس</em>",p:"حصص للمبتدئين والمتقدمين، وحجز بلاصتك من تلفونك."},
+ {img:"assets/images/photo-07.jpg",kick:"IRON",h:"القوة كتتبنى<br><em>نهار بنهار</em>",p:"برنامجك، أوزانك، وتقدمك — مسجلين وكيبانو ليك."},
+ {img:"assets/images/photo-08.jpg",kick:"COMFORT",h:"دوش وخزانة<br>باش ترجع <em>نقي</em>",p:"تترينا، تدوش، وترجع لدارك مرتاح. وبلا كارط: الدخول بكود QR في تلفونك."}
 ];
 let slideI=0,slideT=null;
 SLIDES.forEach(s=>{const im=new Image();im.src=s.img});
@@ -725,7 +803,7 @@ function renderNav(){
 }
 function enterSite(){
   endIntro();
-  if(!currentUser){intendedView="auto";openAuth("login");return} /* email + password, then 6-digit Gmail code */
+  if(!currentUser){intendedView="auto";openAuth("login");return} /* email + password: straight in, no code */
   go(isOwnerAccount()?"owner":"member");
 }
 function exitDemo(){
@@ -773,11 +851,11 @@ function bookFromHome(id){
 /* ================= home ================= */
 $("mq").innerHTML=["STAR FITNESS ★","IRON","BOXING","NO CARD — JUST QR","DISCIPLINE","حديد · بوكس · انضباط"].map(t=>`<span>${t}</span>`).join("");
 const SPACES=[
- {img:"assets/images/photo-07.jpg",tag:"الماكينات",h:"صفوف الماكينات",p:"ماكينات لكل عضلة، بلا ما تسنى دورك في وقت الذروة"},
- {img:"assets/images/photo-08.jpg",tag:"الأوزان الحرة",h:"الحديد والأوزان",p:"دمبلز وبارات مرتبين، وبلاصة واسعة للتمرين الحر"},
- {img:"assets/images/photo-09.webp",tag:"Boxing",h:"قاعة البوكس",p:"أكياس، قفازات، ومدرب كيتبعك في كل حصة"},
- {img:"assets/images/photo-10.jpg",tag:"الراحة",h:"الدوش والخزانة",p:"دوش سخون وخزانات، باش ترجع نقي بعد كل حصة"}];
-$("spaces").innerHTML=SPACES.map(s=>`<article class="space" style="background-image:url('${s.img}')"><img src="${s.img}" alt="${s.h}" loading="eager" decoding="async" onerror="this.onerror=null;this.src=\'assets/images/photo-11.jpg\'"><div class="cap"><span class="chip red">${s.tag}</span><h3>${s.h}</h3><p>${s.p}</p></div></article>`).join("");
+ {img:"assets/images/photo-09.jpg",tag:"الماكينات",h:"صفوف الماكينات",p:"ماكينات لكل عضلة، بلا ما تسنى دورك في وقت الذروة"},
+ {img:"assets/images/photo-10.jpg",tag:"الأوزان الحرة",h:"الحديد والأوزان",p:"دمبلز وبارات مرتبين، وبلاصة واسعة للتمرين الحر"},
+ {img:"assets/images/photo-11.webp",tag:"Boxing",h:"قاعة البوكس",p:"أكياس، قفازات، ومدرب كيتبعك في كل حصة"},
+ {img:"assets/images/photo-12.jpg",tag:"الراحة",h:"الدوش والخزانة",p:"دوش سخون وخزانات، باش ترجع نقي بعد كل حصة"}];
+$("spaces").innerHTML=SPACES.map(s=>`<article class="space" style="background-image:url('${s.img}')"><img src="${s.img}" alt="${s.h}" loading="eager" decoding="async" onerror="this.onerror=null;this.src=\'assets/images/photo-13.jpg\'"><div class="cap"><span class="chip red">${s.tag}</span><h3>${s.h}</h3><p>${s.p}</p></div></article>`).join("");
 document.querySelectorAll(".space").forEach(card=>{
   card.addEventListener("pointermove",e=>{if(reduced)return;const r=card.getBoundingClientRect();
     card.style.transform=`perspective(900px) rotateY(${((e.clientX-r.left)/r.width-.5)*-7}deg) rotateX(${((e.clientY-r.top)/r.height-.5)*7}deg)`});
@@ -799,13 +877,13 @@ function renderHome(){
   document.querySelectorAll("[data-count]").forEach(el=>countUp(el,+el.dataset.count,""));
   const monthly=(S.prices.find(p=>p.hot)||S.prices[0]||{amount:250}).amount;
   $("priceCards").innerHTML=S.prices.map((p,i)=>{
-    const is3=p.per.includes("3"),saving=is3?monthly*3-p.amount:0,img=["assets/images/photo-12.jpg","assets/images/photo-13.jpg","assets/images/photo-14.jpg"][i%3];
+    const is3=p.per.includes("3"),saving=is3?monthly*3-p.amount:0,img=["assets/images/photo-14.jpg","assets/images/photo-15.jpg","assets/images/photo-16.jpg"][i%3];
     return `<div class="price reveal in ${p.hot?"hot":""}">${p.hot?'<span class="badge-hot">الأكثر اختياراً ★</span>':""}
     <h3 style="margin:0 0 10px">${esc(p.name)}</h3>
     <div class="amt-row"><span class="amt num">${p.amount}</span><b>درهم</b><span style="color:var(--mut)">${esc(p.per.replace("/ شهر","في الشهر").replace("/ 3 شهور","ديال 3 شهور"))}</span></div>
     ${is3?`<p class="cash-note" style="margin:10px 0 0">يعني ${Math.round(p.amount/3)} درهم في الشهر. بلا هاد العرض: ${monthly} درهم × 3 شهور = ${monthly*3} درهم، فكتوفّر ${saving} درهم.</p>`:""}
     <ul>${p.feats.map(f=>`<li>${esc(f.startsWith("توفير")?("توفير "+saving+" درهم على 3 شهور ديال عرض "+monthly+" درهم"):f)}</li>`).join("")}</ul>
-    <img class="plan-img" src="${img}" alt="${esc(p.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/photo-15.jpg'"></div>`}).join("");
+    <img class="plan-img" src="${img}" alt="${esc(p.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/photo-17.jpg'"></div>`}).join("");
   $("homeClasses").innerHTML=S.classes.map(c=>{
     const left=Math.max(0,c.cap-c.booked.length),mine=hasAccess()&&c.booked.includes(me().name);
     return `<div class="row-item"><div class="avatar"><span class="glove" aria-hidden="true">B</span></div>
